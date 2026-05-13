@@ -1,0 +1,2620 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Cargas Eléctricas · v3</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ════════════════════════════════════════════════════════════════
+     SIMULADOR DE CARGAS ELÉCTRICAS v3
+     Mejoras: softening factor, detección de estructuras, modo oscuro,
+     equipotenciales reales, streamlines, análisis físico inteligente.
+     ═══════════════════════════════════════════════════════════════ */
+
+  /* ── TEMA CLARO (pastel) ── */
+  :root, [data-theme="light"] {
+    --lila: #c8c2f0;
+    --lila-dark: #9b92d4;
+    --lila-light: #edeafb;
+    --azul: #a8d4f5;
+    --azul-dark: #5ea8e0;
+    --azul-light: #e6f3fd;
+    --menta: #b2e4d0;
+    --menta-dark: #4db891;
+    --menta-light: #e4f7f0;
+    --rosa: #f5c8d8;
+    --rosa-dark: #d878a0;
+    --amber: #f5d9a0;
+    --amber-dark: #d4a240;
+    --warn: #e8a060;
+    --warn-light: #fbe7d0;
+    --danger: #e07070;
+    --danger-light: #fadede;
+
+    --bg: #f5f4fa;
+    --surface: #ffffff;
+    --surface2: #f0eef9;
+    --surface3: #e7e4f4;
+    --text: #2a2840;
+    --text2: #6b6890;
+    --text3: #9c98b8;
+    --border: rgba(150,140,200,0.25);
+    --border-strong: rgba(150,140,200,0.5);
+    --shadow: 0 2px 16px rgba(100,90,180,0.10);
+    --shadow-hover: 0 4px 24px rgba(100,90,180,0.18);
+    --glow-pos: 224,80,80;
+    --glow-neg: 74,144,217;
+
+    --canvas-bg: #fafafa;
+    --canvas-grid: rgba(180,170,220,0.18);
+    --canvas-border: rgba(155,146,212,0.5);
+
+    --charge-pos: #e05050;
+    --charge-pos-dark: #c03030;
+    --charge-neg: #4a90d9;
+    --charge-neg-dark: #2a70b9;
+
+    --radius: 14px;
+    --radius-sm: 9px;
+    --radius-lg: 18px;
+  }
+
+  /* ── TEMA OSCURO (científico futurista, sin negros puros) ── */
+  [data-theme="dark"] {
+    --lila: #6e62a8;
+    --lila-dark: #b8aef0;
+    --lila-light: #2d2848;
+    --azul: #4080c0;
+    --azul-dark: #7ec0ff;
+    --azul-light: #1c2840;
+    --menta: #3a8870;
+    --menta-dark: #6ee8b8;
+    --menta-light: #1a3028;
+    --rosa: #c06088;
+    --rosa-dark: #ff9cc4;
+    --amber: #c89860;
+    --amber-dark: #ffc878;
+    --warn: #ffa060;
+    --warn-light: #3a2818;
+    --danger: #ff8080;
+    --danger-light: #3a1818;
+
+    --bg: #14131e;
+    --surface: #1c1b2c;
+    --surface2: #232238;
+    --surface3: #2d2c46;
+    --text: #e8e6f5;
+    --text2: #a8a5c8;
+    --text3: #6a6890;
+    --border: rgba(150,140,220,0.18);
+    --border-strong: rgba(150,140,220,0.35);
+    --shadow: 0 2px 20px rgba(0,0,0,0.4);
+    --shadow-hover: 0 8px 32px rgba(120,100,200,0.25);
+    --glow-pos: 255,120,140;
+    --glow-neg: 130,180,255;
+
+    --canvas-bg: #161528;
+    --canvas-grid: rgba(150,140,220,0.10);
+    --canvas-border: rgba(150,140,220,0.4);
+
+    --charge-pos: #ff7080;
+    --charge-pos-dark: #ff4060;
+    --charge-neg: #70b0ff;
+    --charge-neg-dark: #4080e0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    transition: background 0.4s ease, color 0.4s ease;
+  }
+
+  /* ╔══════════════════════════════════════════════════════════════╗
+     ║ HEADER                                                       ║
+     ╚══════════════════════════════════════════════════════════════╝ */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(12px);
+  }
+  header .logo {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--lila-dark), var(--azul-dark));
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 19px;
+    box-shadow: 0 4px 14px rgba(120,100,200,0.35);
+  }
+  [data-theme="dark"] header .logo {
+    box-shadow: 0 0 18px rgba(180,160,255,0.5), 0 0 4px rgba(180,160,255,0.8);
+  }
+  header h1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: var(--text);
+  }
+  header .subtitle {
+    font-size: 12px;
+    color: var(--text2);
+    font-weight: 400;
+    margin-top: 1px;
+  }
+  header .badges {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 5px 13px;
+    border-radius: 20px;
+    letter-spacing: 0.3px;
+    transition: all 0.3s;
+  }
+  .badge-lila { background: var(--lila-light); color: var(--lila-dark); border: 1px solid var(--border); }
+  .badge-menta { background: var(--menta-light); color: var(--menta-dark); border: 1px solid var(--border); }
+  .badge-azul { background: var(--azul-light); color: var(--azul-dark); border: 1px solid var(--border); }
+  .badge-warn { background: var(--warn-light); color: var(--warn); border: 1px solid var(--warn); }
+  .badge-danger { background: var(--danger-light); color: var(--danger); border: 1px solid var(--danger); }
+
+  /* Theme toggle */
+  .theme-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .theme-toggle:hover { background: var(--surface3); }
+  .theme-icon {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    color: var(--text2);
+    transition: all 0.3s;
+  }
+  .theme-icon.active {
+    background: var(--lila-dark);
+    color: white;
+    box-shadow: 0 2px 8px rgba(120,100,200,0.4);
+  }
+  [data-theme="dark"] .theme-icon.active {
+    background: var(--azul-dark);
+    color: var(--bg);
+    box-shadow: 0 0 12px rgba(130,180,255,0.6);
+  }
+
+  /* ╔══════════════════════════════════════════════════════════════╗
+     ║ LAYOUT                                                       ║
+     ╚══════════════════════════════════════════════════════════════╝ */
+  .app-grid {
+    display: grid;
+    grid-template-columns: 280px 1fr 290px;
+    gap: 18px;
+    padding: 20px;
+    max-width: 1500px;
+    margin: 0 auto;
+    align-items: start;
+  }
+
+  /* ╔══════════════════════════════════════════════════════════════╗
+     ║ PANEL BASE                                                   ║
+     ╚══════════════════════════════════════════════════════════════╝ */
+  .panel {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    transition: all 0.3s;
+  }
+  .panel:hover { box-shadow: var(--shadow-hover); }
+  .panel-header {
+    padding: 14px 18px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+  .panel-icon {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+  .icon-lila { background: var(--lila-light); color: var(--lila-dark); }
+  .icon-azul { background: var(--azul-light); color: var(--azul-dark); }
+  .icon-menta { background: var(--menta-light); color: var(--menta-dark); }
+  .icon-rosa  { background: var(--lila-light); color: var(--rosa-dark); }
+
+  .panel-body { padding: 16px 18px; }
+
+  /* ╔══════════════════════════════════════════════════════════════╗
+     ║ CONTROLES (sliders, toggles, botones)                        ║
+     ╚══════════════════════════════════════════════════════════════╝ */
+  .ctrl-group { margin-bottom: 18px; }
+  .ctrl-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ctrl-help {
+    color: var(--text3);
+    font-size: 10px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  input[type=range] {
+    flex: 1; height: 4px;
+    -webkit-appearance: none; appearance: none;
+    background: var(--lila);
+    border-radius: 4px; outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--lila-dark);
+    border: 2px solid var(--surface);
+    box-shadow: 0 1px 4px rgba(100,80,200,0.3);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  input[type=range]::-moz-range-thumb {
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--lila-dark);
+    border: 2px solid var(--surface);
+    cursor: pointer;
+  }
+  .slider-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--lila-dark);
+    min-width: 44px;
+    text-align: right;
+  }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    transition: background 0.2s;
+  }
+  .toggle-row:hover { background: var(--surface3); }
+  .toggle-label { font-size: 13px; color: var(--text); font-weight: 500; }
+  .toggle-switch {
+    width: 40px; height: 22px;
+    background: var(--lila);
+    border-radius: 11px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.3s;
+    border: none;
+    outline: none;
+  }
+  .toggle-switch.on { background: var(--lila-dark); }
+  .toggle-switch::after {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: white;
+    top: 2px; left: 2px;
+    transition: transform 0.3s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .toggle-switch.on::after { transform: translateX(18px); }
+
+  .btn {
+    width: 100%;
+    padding: 11px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    transition: all 0.2s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: var(--lila-dark);
+    color: white;
+    box-shadow: 0 2px 8px rgba(120,100,200,0.3);
+  }
+  .btn-primary:hover {
+    background: #8478c8;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(120,100,200,0.4);
+  }
+  [data-theme="dark"] .btn-primary {
+    background: var(--lila-dark);
+    color: var(--bg);
+    box-shadow: 0 0 18px rgba(180,160,255,0.35);
+  }
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { background: var(--surface3); }
+  .btn-danger {
+    background: var(--danger-light);
+    color: var(--danger);
+    border: 1px solid var(--danger);
+  }
+  .btn-danger:hover { filter: brightness(0.95); }
+  .btn-menta {
+    background: var(--menta-dark);
+    color: white;
+  }
+  .btn-menta:hover { filter: brightness(0.95); transform: translateY(-1px); }
+  [data-theme="dark"] .btn-menta { color: var(--bg); box-shadow: 0 0 14px rgba(110,232,184,0.3); }
+  .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+  .btn-row .btn { flex: 1; }
+
+  /* ╔══════════════════════════════════════════════════════════════╗
+     ║ CENTRO: simulación                                           ║
+     ╚══════════════════════════════════════════════════════════════╝ */
+  .center-col { display: flex; flex-direction: column; gap: 18px; }
+
+  .sim-panel {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .sim-header {
+    padding: 12px 18px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .sim-header h2 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    flex: 1;
+  }
+  .mode-tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 3px;
+  }
+  .mode-tab {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    background: transparent;
+    color: var(--text2);
+    font-family: 'Syne', sans-serif;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .mode-tab.active {
+    background: var(--surface);
+    color: var(--lila-dark);
+    box-shadow: 0 1px 4px rgba(100,80,200,0.15);
+  }
+  [data-theme="dark"] .mode-tab.active { color: var(--azul-dark); }
+
+  canvas { display: block; }
+  #mainCanvas {
+    width: 100%;
+    height: 480px;
+    background: var(--canvas-bg);
+    cursor: crosshair;
+    transition: background 0.3s;
+  }
+
+  #energyCanvas { width: 100%; height: 150px; }
+
+  /* ── INFO STRIP (banda inferior simulación) ── */
+  .info-strip {
+    display: flex;
+    gap: 0;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .info-cell {
+    flex: 1;
+    min-width: 110px;
+    padding: 10px 14px;
+    border-right: 1px solid var(--border);
+    text-align: center;
+  }
+  .info-cell:last-child { border-right: none; }
+  .info-cell-label {
+    font-size: 10px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+  }
+  .info-cell-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    margin-top: 3px;
+  }
+  .info-cell-val.warn { color: var(--warn); }
+  .info-cell-val.danger { color: var(--danger); animation: pulse-warn 1.5s infinite; }
+  @keyframes pulse-warn { 0%,100%{opacity:1} 50%{opacity:0.55} }
+
+  /* ╔══════════════════════════════════════════════════════════════╗
+     ║ DASHBOARD (derecha)                                          ║
+     ╚══════════════════════════════════════════════════════════════╝ */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 16px 18px;
+  }
+  .stat-card {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    transition: all 0.2s;
+  }
+  .stat-card:hover { background: var(--surface3); transform: translateY(-1px); }
+  .stat-label {
+    font-size: 10px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+  }
+  .stat-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text);
+    margin-top: 4px;
+    word-break: break-word;
+  }
+  .stat-card.accent-lila  { border-left: 3px solid var(--lila-dark); }
+  .stat-card.accent-azul  { border-left: 3px solid var(--azul-dark); }
+  .stat-card.accent-menta { border-left: 3px solid var(--menta-dark); }
+  .stat-card.accent-amber { border-left: 3px solid var(--amber-dark); }
+  .stat-card.accent-rosa  { border-left: 3px solid var(--rosa-dark); }
+  .stat-card.accent-warn  { border-left: 3px solid var(--warn); }
+  .stat-card.full { grid-column: 1 / -1; }
+
+  .charge-legend {
+    padding: 0 18px 14px;
+    display: flex;
+    gap: 12px;
+  }
+  .charge-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    background: var(--surface2);
+    border-radius: 20px;
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    flex: 1;
+    justify-content: center;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot-pos { background: var(--charge-pos); }
+  .dot-neg { background: var(--charge-neg); }
+  [data-theme="dark"] .dot-pos { box-shadow: 0 0 8px var(--charge-pos); }
+  [data-theme="dark"] .dot-neg { box-shadow: 0 0 8px var(--charge-neg); }
+
+  .section-divider {
+    padding: 12px 18px 8px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .section-divider .dot-marker {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--lila-dark);
+  }
+
+  /* convergence bar */
+  .conv-bar-bg {
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 6px 18px 14px;
+    border: 1px solid var(--border);
+  }
+  .conv-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--menta-dark), var(--azul-dark));
+    border-radius: 4px;
+    transition: width 0.5s ease;
+    width: 0%;
+  }
+
+  /* export */
+  .export-row {
+    padding: 0 18px 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 7px;
+  }
+  .export-btn {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 8px 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    transition: all 0.2s;
+  }
+  .export-btn:hover {
+    background: var(--lila-light);
+    border-color: var(--lila);
+    transform: translateY(-1px);
+  }
+
+  /* análisis físico inteligente */
+  .physics-section { padding: 0 18px 16px; }
+  .physics-item {
+    padding: 11px 14px;
+    background: var(--surface2);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    border-left: 3px solid var(--lila);
+    transition: all 0.3s;
+  }
+  .physics-item:hover {
+    background: var(--surface3);
+    transform: translateX(2px);
+  }
+  .physics-item p {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.65;
+  }
+  .physics-item strong { color: var(--lila-dark); font-weight: 600; }
+  .physics-item.detect-dipole { border-left-color: var(--rosa-dark); }
+  .physics-item.detect-dipole strong { color: var(--rosa-dark); }
+  .physics-item.detect-cluster { border-left-color: var(--menta-dark); }
+  .physics-item.detect-cluster strong { color: var(--menta-dark); }
+  .physics-item.warn { border-left-color: var(--warn); background: var(--warn-light); }
+  .physics-item.warn strong { color: var(--warn); }
+
+  /* formula */
+  .formula-box {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 0 18px 14px;
+    border: 1px solid var(--border);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text2);
+    text-align: center;
+    line-height: 1.9;
+  }
+  .formula-box .ftag {
+    color: var(--lila-dark);
+    font-weight: 600;
+  }
+
+  /* status indicator */
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+  }
+  .status-dot.running {
+    background: var(--menta-dark);
+    animation: pulse 1.5s infinite;
+    box-shadow: 0 0 8px var(--menta-dark);
+  }
+  .status-dot.stopped { background: var(--text2); }
+  .status-dot.converged {
+    background: var(--azul-dark);
+    box-shadow: 0 0 8px var(--azul-dark);
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .status-row {
+    padding: 10px 18px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text2);
+    display: flex;
+    align-items: center;
+  }
+
+  /* scrollable */
+  .scrollable { max-height: 640px; overflow-y: auto; }
+  .scrollable::-webkit-scrollbar { width: 5px; }
+  .scrollable::-webkit-scrollbar-thumb {
+    background: var(--lila);
+    border-radius: 4px;
+  }
+  .scrollable::-webkit-scrollbar-track { background: transparent; }
+
+  /* tooltip energía */
+  .e-tooltip {
+    position: absolute;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text);
+    box-shadow: var(--shadow);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 50;
+    backdrop-filter: blur(8px);
+  }
+  .e-tooltip.show { opacity: 1; }
+
+  /* responsivos */
+  @media (max-width: 1200px) {
+    .app-grid { grid-template-columns: 240px 1fr 250px; gap: 14px; }
+  }
+  @media (max-width: 980px) {
+    .app-grid { grid-template-columns: 1fr; }
+    #mainCanvas { height: 380px; }
+  }
+
+  /* glassmorphism subtle */
+  .panel, .sim-panel { backdrop-filter: blur(8px); }
+
+  /* warning banner */
+  .warn-banner {
+    margin: 0 18px 12px;
+    padding: 10px 13px;
+    background: var(--warn-light);
+    border: 1px solid var(--warn);
+    border-radius: 9px;
+    color: var(--warn);
+    font-size: 12px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .warn-banner.show { display: flex; }
+  .warn-banner strong { color: var(--warn); }
+</style>
+</head>
+<body>
+
+<!-- ╔═══════════════════════════════════════════════════════════════╗
+     ║ HEADER                                                        ║
+     ╚═══════════════════════════════════════════════════════════════╝ -->
+<header>
+  <div class="logo">⚡</div>
+  <div>
+    <h1>Simulador de Cargas Eléctricas</h1>
+    <div class="subtitle">v3 · Potencial · Energía · Campo · Análisis físico inteligente</div>
+  </div>
+  <div class="badges">
+    <span class="badge badge-lila">N = <span id="hdr-n">50</span></span>
+    <span class="badge badge-menta">k = 8.99×10⁹</span>
+    <span class="badge badge-azul" id="hdr-status"><span class="status-dot stopped" id="status-dot"></span>Detenido</span>
+    <span class="badge badge-warn" id="hdr-warn" style="display:none;">⚠ r_min crítico</span>
+
+    <!-- Theme toggle -->
+    <button class="theme-toggle" id="theme-toggle" aria-label="Cambiar tema" title="Cambiar tema (claro/oscuro)">
+      <span class="theme-icon active" id="theme-light">☀</span>
+      <span class="theme-icon" id="theme-dark">🌙</span>
+    </button>
+  </div>
+</header>
+
+<div class="app-grid">
+
+  <!-- ─── COLUMNA IZQUIERDA: Configuración ─── -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-icon icon-lila">⚙</div>
+        <span class="panel-title">Configuración</span>
+      </div>
+      <div class="panel-body scrollable">
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">N — Número de cargas</span>
+          <div class="slider-row">
+            <input type="range" id="sl-n" min="5" max="120" value="50">
+            <span class="slider-val" id="lbl-n">50</span>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">L — Tamaño del dominio</span>
+          <div class="slider-row">
+            <input type="range" id="sl-L" min="5" max="30" value="15">
+            <span class="slider-val" id="lbl-L">15</span>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">δ — Paso de movimiento</span>
+          <div class="slider-row">
+            <input type="range" id="sl-delta" min="1" max="50" value="15">
+            <span class="slider-val" id="lbl-delta">0.15</span>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">
+            <span>ε — Softening</span>
+            <span class="ctrl-help">evita singularidades</span>
+          </span>
+          <div class="slider-row">
+            <input type="range" id="sl-eps" min="1" max="100" value="10">
+            <span class="slider-val" id="lbl-eps">0.10</span>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Velocidad de simulación</span>
+          <div class="slider-row">
+            <input type="range" id="sl-speed" min="1" max="30" value="10">
+            <span class="slider-val" id="lbl-speed">10×</span>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="toggle-row">
+            <span class="toggle-label">Mezcla de cargas ±</span>
+            <button class="toggle-switch" id="tog-mix" onclick="toggleMix()"></button>
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-label">Campo E (flechas)</span>
+            <button class="toggle-switch on" id="tog-field" onclick="toggleField()"></button>
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-label">Líneas de flujo</span>
+            <button class="toggle-switch" id="tog-stream" onclick="toggleStream()"></button>
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-label">Equipotenciales</span>
+            <button class="toggle-switch" id="tog-equip" onclick="toggleEquip()"></button>
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-label">Mapa V(r)</span>
+            <button class="toggle-switch" id="tog-heat" onclick="toggleHeat()"></button>
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-label">Resaltar estructuras</span>
+            <button class="toggle-switch on" id="tog-struct" onclick="toggleStruct()"></button>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <button class="btn btn-primary" onclick="startSim()">▶ Iniciar simulación</button>
+          <div class="btn-row">
+            <button class="btn btn-secondary" onclick="pauseSim()">⏸ Pausar</button>
+            <button class="btn btn-danger" onclick="resetSim()">↺ Reiniciar</button>
+          </div>
+          <div class="btn-row" style="margin-top:6px">
+            <button class="btn btn-menta" onclick="stepSim()">⏭ +1 paso</button>
+          </div>
+        </div>
+
+        <div class="formula-box">
+          <span class="ftag">Energía (con softening):</span><br>
+          U = k·Σᵢ&lt;ⱼ qᵢqⱼ/√(rᵢⱼ² + ε²)<br>
+          <span class="ftag">Potencial:</span><br>
+          V(r) = k·Σᵢ qᵢ/√(|r−rᵢ|² + ε²)<br>
+          <span class="ftag">Campo:</span><br>
+          E(r) = k·Σᵢ qᵢ(r−rᵢ)/(|r−rᵢ|²+ε²)^(3/2)
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── COLUMNA CENTRO: Visualización ─── -->
+  <div class="center-col">
+
+    <div class="sim-panel">
+      <div class="sim-header">
+        <h2>Visualización principal</h2>
+        <div class="mode-tabs">
+          <button class="mode-tab active" id="tab-scatter" onclick="setMode('scatter')">Cargas</button>
+          <button class="mode-tab" id="tab-field" onclick="setMode('field')">Campo E</button>
+          <button class="mode-tab" id="tab-potential" onclick="setMode('potential')">Potencial</button>
+        </div>
+      </div>
+      <canvas id="mainCanvas"></canvas>
+      <div class="info-strip">
+        <div class="info-cell">
+          <div class="info-cell-label">Iteración</div>
+          <div class="info-cell-val" id="ic-iter">0</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-cell-label">Energía U</div>
+          <div class="info-cell-val" id="ic-energy">—</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-cell-label">Aceptados</div>
+          <div class="info-cell-val" id="ic-accept">0</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-cell-label">Rechazados</div>
+          <div class="info-cell-val" id="ic-reject">0</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-cell-label">r_min</div>
+          <div class="info-cell-val" id="ic-rmin">—</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-cell-label">|E|_max</div>
+          <div class="info-cell-val" id="ic-emax">—</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ─── COLUMNA DERECHA: Dashboard ─── -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-icon icon-menta">📊</div>
+        <span class="panel-title">Panel de resultados</span>
+      </div>
+      <div class="scrollable">
+
+        <div class="warn-banner" id="warn-collision">
+          <span>⚠</span>
+          <span><strong>Colisión:</strong> <span id="warn-text">distancia mínima muy baja</span></span>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card accent-lila">
+            <div class="stat-label">U actual</div>
+            <div class="stat-val" id="st-energy">—</div>
+          </div>
+          <div class="stat-card accent-azul">
+            <div class="stat-label">U mínima histórica</div>
+            <div class="stat-val" id="st-emin">—</div>
+          </div>
+          <div class="stat-card accent-menta">
+            <div class="stat-label">U inicial</div>
+            <div class="stat-val" id="st-einit">—</div>
+          </div>
+          <div class="stat-card accent-amber">
+            <div class="stat-label">ΔU absoluto</div>
+            <div class="stat-val" id="st-edelta">—</div>
+          </div>
+          <div class="stat-card accent-rosa">
+            <div class="stat-label">Dipolos detectados</div>
+            <div class="stat-val" id="st-dipoles">0</div>
+          </div>
+          <div class="stat-card accent-menta">
+            <div class="stat-label">Clusters</div>
+            <div class="stat-val" id="st-clusters">0</div>
+          </div>
+          <div class="stat-card accent-amber">
+            <div class="stat-label">Iteraciones</div>
+            <div class="stat-val" id="st-iter">0</div>
+          </div>
+          <div class="stat-card accent-azul">
+            <div class="stat-label">Tiempo (s)</div>
+            <div class="stat-val" id="st-time">0.0</div>
+          </div>
+        </div>
+
+        <div class="charge-legend">
+          <div class="charge-pill"><span class="dot dot-pos"></span><span id="lbl-npos">0 +</span></div>
+          <div class="charge-pill"><span class="dot dot-neg"></span><span id="lbl-nneg">0 −</span></div>
+        </div>
+
+        <div class="section-divider"><span class="dot-marker"></span>Convergencia del sistema</div>
+        <div class="conv-bar-bg">
+          <div class="conv-bar-fill" id="conv-bar"></div>
+        </div>
+        <div class="stat-grid" style="padding:0 18px 10px">
+          <div class="stat-card accent-menta">
+            <div class="stat-label">Tasa de aceptación</div>
+            <div class="stat-val" id="st-rate">—</div>
+          </div>
+          <div class="stat-card accent-azul">
+            <div class="stat-label">Estado</div>
+            <div class="stat-val" id="st-state">Inactivo</div>
+          </div>
+        </div>
+
+        <div class="section-divider"><span class="dot-marker"></span>Análisis físico inteligente</div>
+        <div class="physics-section" id="physics-section">
+          <div class="physics-item" id="phy-main">
+            <p><strong>Esperando inicio.</strong> El simulador minimizará la energía electrostática del sistema mediante un algoritmo de descenso aleatorio (Metropolis a T=0). Cada movimiento aceptado reduce U.</p>
+          </div>
+        </div>
+
+        <div class="section-divider"><span class="dot-marker"></span>Exportar datos</div>
+        <div class="export-row">
+          <button class="export-btn" onclick="exportCSV()">📥 CSV</button>
+          <button class="export-btn" onclick="exportJSON()">📄 JSON</button>
+          <button class="export-btn" onclick="exportPNG()">🖼 PNG</button>
+          <button class="export-btn" onclick="exportSVG()">✦ SVG</button>
+          <button class="export-btn" onclick="exportEnergyPNG()">📈 U(t)</button>
+          <button class="export-btn" onclick="exportConfig()">⚙ Config</button>
+        </div>
+
+        <div class="status-row">
+          <span class="status-dot stopped" id="status-dot2"></span>
+          <span id="status-txt">Sistema detenido</span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ╔═══════════════════════════════════════════════════════════════╗
+     ║ GRÁFICA DE ENERGÍA U(t) — panel completo                      ║
+     ╚═══════════════════════════════════════════════════════════════╝ -->
+<div style="max-width:1500px; margin:0 auto; padding:0 20px 28px;">
+  <div class="panel" id="energy-panel">
+    <div class="panel-header" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div class="panel-icon icon-azul">📉</div>
+      <span class="panel-title">Evolución de la energía electrostática U(t)</span>
+      <div style="margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <div id="conv-badge" style="display:none;font-size:11px;font-weight:600;padding:5px 14px;border-radius:20px;background:var(--menta-light);color:var(--menta-dark);border:1px solid var(--menta);letter-spacing:0.3px;">
+          ✓ Sistema convergido — equilibrio alcanzado
+        </div>
+        <div id="phase-badge" style="font-size:11px;font-weight:600;padding:5px 14px;border-radius:20px;background:var(--lila-light);color:var(--lila-dark);border:1px solid var(--lila);letter-spacing:0.3px;">
+          Fase: Esperando inicio
+        </div>
+        <div style="display:flex;gap:14px;font-size:11px;color:var(--text2);font-weight:500;align-items:center;flex-wrap:wrap;">
+          <span style="display:flex;align-items:center;gap:5px;"><span style="display:inline-block;width:24px;height:2px;background:var(--lila-dark);"></span> U(t)</span>
+          <span style="display:flex;align-items:center;gap:5px;"><span style="display:inline-block;width:24px;height:2px;background:var(--menta-dark);"></span> U mín</span>
+          <span style="display:flex;align-items:center;gap:5px;"><span style="display:inline-block;width:14px;height:10px;background:rgba(77,184,145,0.15);border:1px solid rgba(77,184,145,0.4);border-radius:3px;"></span> Plateau</span>
+        </div>
+      </div>
+    </div>
+    <!-- stats strip -->
+    <div style="display:flex;border-bottom:1px solid var(--border);flex-wrap:wrap;">
+      <div style="flex:1;min-width:120px;padding:10px 20px;border-right:1px solid var(--border);text-align:center;">
+        <div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;font-weight:600;">U inicial</div>
+        <div style="font-family:'DM Mono',monospace;font-size:16px;font-weight:500;color:var(--text);margin-top:3px;" id="eg-u0">—</div>
+      </div>
+      <div style="flex:1;min-width:120px;padding:10px 20px;border-right:1px solid var(--border);text-align:center;">
+        <div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;font-weight:600;">U actual</div>
+        <div style="font-family:'DM Mono',monospace;font-size:16px;font-weight:500;color:var(--lila-dark);margin-top:3px;" id="eg-ucur">—</div>
+      </div>
+      <div style="flex:1;min-width:120px;padding:10px 20px;border-right:1px solid var(--border);text-align:center;">
+        <div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;font-weight:600;">U mínima</div>
+        <div style="font-family:'DM Mono',monospace;font-size:16px;font-weight:500;color:var(--menta-dark);margin-top:3px;" id="eg-umin">—</div>
+      </div>
+      <div style="flex:1;min-width:120px;padding:10px 20px;border-right:1px solid var(--border);text-align:center;">
+        <div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;font-weight:600;">Reducción |ΔU|/|U₀|</div>
+        <div style="font-family:'DM Mono',monospace;font-size:16px;font-weight:500;color:var(--azul-dark);margin-top:3px;" id="eg-drop">—</div>
+      </div>
+      <div style="flex:1;min-width:120px;padding:10px 20px;text-align:center;">
+        <div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;font-weight:600;">Iter. convergencia</div>
+        <div style="font-family:'DM Mono',monospace;font-size:16px;font-weight:500;color:var(--amber-dark);margin-top:3px;" id="eg-conviter">—</div>
+      </div>
+    </div>
+    <div style="padding:18px 20px 10px;position:relative;">
+      <canvas id="energyCanvas" style="width:100%;display:block;"></canvas>
+      <div class="e-tooltip" id="e-tooltip"></div>
+    </div>
+    <div style="padding:0 20px 16px;">
+      <div style="background:var(--surface2);border-radius:10px;padding:11px 16px;border:1px solid var(--border);font-size:12px;color:var(--text2);line-height:1.7;" id="energy-explain">
+        <strong style="color:var(--lila-dark);">¿Qué esperar?</strong> Al iniciar, la energía caerá rápidamente mientras las cargas se reorganizan. Luego la curva se aplana gradualmente hasta quedar completamente horizontal — ese <em>plateau</em> indica que el sistema alcanzó un mínimo local de energía y está en equilibrio electrostático.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════════════════
+   SIMULADOR DE CARGAS ELÉCTRICAS — v3
+   ────────────────────────────────────────────────────────────────────────
+   Arquitectura modular:
+     • PHYSICS    — energía, potencial, campo (con softening factor ε)
+     • SIM        — Monte Carlo / descenso local (Metropolis a T=0)
+     • ANALYSIS   — detección de dipolos, clusters, métricas
+     • RENDER     — canvas (cargas, campo, equipotenciales, streamlines)
+     • CHART      — gráfica U(t) con tooltips e interacción
+     • UI         — dashboard, badges, controles
+     • EXPORT     — CSV / JSON / PNG / SVG / config
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ────────────── CONSTANTES FÍSICAS ────────────── */
+const K = 8.99e9;          // constante de Coulomb (N·m²/C²)
+const GRID_RES = 50;       // resolución mapa de calor
+const FIELD_RES = 20;      // resolución flechas de campo
+const EQUIP_RES = 80;      // resolución equipotenciales
+const STREAM_LINES = 24;   // número de líneas de flujo
+
+/* ────────────── ESTADO GLOBAL ────────────── */
+let charges = [];
+let L = 15;
+let N = 50;
+let delta = 0.15;
+let epsilon = 0.10;        // softening factor — evita singularidades
+let speed = 10;
+let mixMode = false;
+
+// flags de visualización
+let showField  = true;
+let showStream = false;
+let showEquip  = false;
+let showHeat   = false;
+let showStruct = true;
+let vizMode    = 'scatter';
+
+// estado de simulación
+let running = false;
+let iteration = 0;
+let accepted = 0;
+let rejected = 0;
+let currentEnergy = 0;
+let minEnergy = Infinity;
+let initialEnergy = null;
+let startTime = null;
+let convergedTime = null;
+let animId = null;
+
+let energyHistory = [];
+let dataLog = [];
+
+let converged = false;
+let convergenceIter = null;
+
+// métricas físicas avanzadas
+let rMin = Infinity;        // distancia mínima entre cargas
+let eMax = 0;               // |E|_max en el dominio
+let dipoles = [];           // pares (+/−) detectados como dipolos
+let clusters = [];          // grupos densos
+
+// caché para análisis: se recalcula cada N frames para rendimiento
+let analysisFrame = 0;
+const ANALYSIS_INTERVAL = 8;
+
+/* ────────────── CANVAS SETUP ────────────── */
+const mainCanvas = document.getElementById('mainCanvas');
+const mCtx = mainCanvas.getContext('2d');
+const energyCanvas = document.getElementById('energyCanvas');
+const eCtx = energyCanvas.getContext('2d');
+
+function resizeCanvases() {
+  const rect = mainCanvas.parentElement.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  mainCanvas.width = rect.width * dpr;
+  mainCanvas.height = 480 * dpr;
+  mainCanvas.style.width = rect.width + 'px';
+  mainCanvas.style.height = '480px';
+  mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const eRect = energyCanvas.parentElement.getBoundingClientRect();
+  const eW = Math.max(200, eRect.width - 40);
+  energyCanvas.width = eW * dpr;
+  energyCanvas.height = 260 * dpr;
+  energyCanvas.style.width = eW + 'px';
+  energyCanvas.style.height = '260px';
+  eCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// helpers para el ancho/alto "lógico" del canvas (en CSS px)
+function cw() { return parseFloat(mainCanvas.style.width) || mainCanvas.width; }
+function ch() { return parseFloat(mainCanvas.style.height) || mainCanvas.height; }
+function ecw() { return parseFloat(energyCanvas.style.width) || energyCanvas.width; }
+function ech() { return parseFloat(energyCanvas.style.height) || energyCanvas.height; }
+
+window.addEventListener('resize', () => { resizeCanvases(); draw(); drawEnergy(); });
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ MÓDULO PHYSICS — energía / potencial / campo con softening   ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+
+/**
+ * Distancia euclidiana entre cargas.
+ */
+function dist(a, b) {
+  const dx = a.x - b.x, dy = a.y - b.y;
+  return Math.sqrt(dx*dx + dy*dy);
+}
+
+/**
+ * Energía total con softening factor:
+ *   U = k Σ_{i<j} q_i q_j / sqrt(r_ij² + ε²)
+ * Evita singularidades cuando dos cargas se acercan demasiado.
+ */
+function totalEnergy(ch) {
+  let U = 0;
+  const eps2 = epsilon * epsilon;
+  for (let i = 0; i < ch.length - 1; i++) {
+    const ci = ch[i];
+    for (let j = i + 1; j < ch.length; j++) {
+      const cj = ch[j];
+      const dx = ci.x - cj.x, dy = ci.y - cj.y;
+      const r2 = dx*dx + dy*dy;
+      U += K * ci.q * cj.q / Math.sqrt(r2 + eps2);
+    }
+  }
+  return U;
+}
+
+/**
+ * Potencial eléctrico en un punto:
+ *   V(r) = k Σ_i q_i / sqrt(|r-r_i|² + ε²)
+ */
+function potential(x, y) {
+  let V = 0;
+  const eps2 = epsilon * epsilon;
+  for (const c of charges) {
+    const dx = x - c.x, dy = y - c.y;
+    V += K * c.q / Math.sqrt(dx*dx + dy*dy + eps2);
+  }
+  return V;
+}
+
+/**
+ * Campo eléctrico vectorial:
+ *   E(r) = k Σ_i q_i (r-r_i) / (|r-r_i|² + ε²)^(3/2)
+ */
+function electricField(x, y) {
+  let Ex = 0, Ey = 0;
+  const eps2 = epsilon * epsilon;
+  for (const c of charges) {
+    const dx = x - c.x, dy = y - c.y;
+    const r2 = dx*dx + dy*dy + eps2;
+    const r3 = r2 * Math.sqrt(r2);
+    Ex += K * c.q * dx / r3;
+    Ey += K * c.q * dy / r3;
+  }
+  return { Ex, Ey };
+}
+
+/**
+ * Energía parcial: suma de pares que incluyen la carga idx.
+ * Se usa en el step Monte Carlo (ΔU local en O(N) en vez de O(N²)).
+ */
+function pairEnergy(idx) {
+  let U = 0;
+  const c = charges[idx];
+  const eps2 = epsilon * epsilon;
+  for (let j = 0; j < charges.length; j++) {
+    if (j === idx) continue;
+    const d = charges[j];
+    const dx = c.x - d.x, dy = c.y - d.y;
+    U += K * c.q * d.q / Math.sqrt(dx*dx + dy*dy + eps2);
+  }
+  return U;
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ INICIALIZACIÓN DE CARGAS                                     ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+function initCharges() {
+  charges = [];
+  for (let i = 0; i < N; i++) {
+    const q = mixMode ? (Math.random() < 0.5 ? 1 : -1) : 1;
+    charges.push({
+      x: (Math.random() * 2 - 1) * L * 0.9,
+      y: (Math.random() * 2 - 1) * L * 0.9,
+      q: q
+    });
+  }
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ MÓDULO SIM — paso de minimización (Monte Carlo, T=0)         ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+
+/**
+ * Un paso del algoritmo:
+ *  1. Elige una carga al azar.
+ *  2. Propone un movimiento aleatorio de magnitud δ.
+ *  3. Acepta si la energía local disminuye (descenso estricto).
+ *
+ * El softening factor garantiza que ΔU sea siempre finito.
+ */
+function simStep() {
+  const idx = Math.floor(Math.random() * charges.length);
+  const old = charges[idx];
+  const oldX = old.x, oldY = old.y;
+
+  const angle = Math.random() * 2 * Math.PI;
+  const nx = oldX + delta * Math.cos(angle);
+  const ny = oldY + delta * Math.sin(angle);
+
+  // mantener en el dominio
+  if (Math.abs(nx) > L || Math.abs(ny) > L) {
+    rejected++;
+    return false;
+  }
+
+  const uOld = pairEnergy(idx);
+  old.x = nx; old.y = ny;
+  const uNew = pairEnergy(idx);
+
+  if (uNew <= uOld) {
+    accepted++;
+    currentEnergy += (uNew - uOld);
+    return true;
+  } else {
+    old.x = oldX; old.y = oldY;
+    rejected++;
+    return false;
+  }
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ MÓDULO ANALYSIS — detección de estructuras y métricas        ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+
+/**
+ * Calcula la distancia mínima entre cualquier par de cargas.
+ */
+function computeRMin() {
+  if (charges.length < 2) return Infinity;
+  let m = Infinity;
+  for (let i = 0; i < charges.length - 1; i++) {
+    for (let j = i + 1; j < charges.length; j++) {
+      const r = dist(charges[i], charges[j]);
+      if (r < m) m = r;
+    }
+  }
+  return m;
+}
+
+/**
+ * Calcula |E|_max muestreando el dominio en una grilla.
+ * Excluye un radio ε alrededor de cada carga para evitar valores triviales.
+ */
+function computeEMax() {
+  const samples = 14;
+  let m = 0;
+  for (let i = 0; i < samples; i++) {
+    for (let j = 0; j < samples; j++) {
+      const x = -L + (2 * L) * (j / (samples - 1));
+      const y = -L + (2 * L) * (i / (samples - 1));
+      const { Ex, Ey } = electricField(x, y);
+      const mag = Math.sqrt(Ex*Ex + Ey*Ey);
+      if (mag > m) m = mag;
+    }
+  }
+  return m;
+}
+
+/**
+ * Detecta dipolos: pares (+/-) que son mutuamente sus vecinos más cercanos
+ * y están separados por menos de un radio característico.
+ */
+function detectDipoles() {
+  const result = [];
+  const nn = charges.map((c, i) => {
+    let bestJ = -1, bestR = Infinity;
+    for (let j = 0; j < charges.length; j++) {
+      if (j === i || charges[j].q === c.q) continue;
+      const r = dist(c, charges[j]);
+      if (r < bestR) { bestR = r; bestJ = j; }
+    }
+    return { j: bestJ, r: bestR };
+  });
+
+  const characteristicR = 2.5 * delta + 3 * epsilon;
+  const seen = new Set();
+  for (let i = 0; i < charges.length; i++) {
+    const j = nn[i].j;
+    if (j < 0 || seen.has(i) || seen.has(j)) continue;
+    // mutuo & cerca
+    if (nn[j].j === i && nn[i].r < characteristicR) {
+      result.push([i, j, nn[i].r]);
+      seen.add(i); seen.add(j);
+    }
+  }
+  return result;
+}
+
+/**
+ * Clusters por unión-find: dos cargas pertenecen al mismo cluster si
+ * están a distancia < clusterR (independientemente del signo).
+ */
+function detectClusters() {
+  const n = charges.length;
+  const parent = Array.from({length: n}, (_, i) => i);
+  const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+  const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
+  const clusterR = 2.0 * delta + 4 * epsilon;
+  for (let i = 0; i < n - 1; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (dist(charges[i], charges[j]) < clusterR) union(i, j);
+    }
+  }
+  const groups = {};
+  for (let i = 0; i < n; i++) {
+    const r = find(i);
+    (groups[r] = groups[r] || []).push(i);
+  }
+  // solo clusters de 3+ miembros (los pares se cuentan como dipolos)
+  return Object.values(groups).filter(g => g.length >= 3);
+}
+
+/**
+ * Recalcula todas las métricas físicas avanzadas.
+ * Se ejecuta cada ANALYSIS_INTERVAL frames para no impactar rendimiento.
+ */
+function runAnalysis() {
+  rMin = computeRMin();
+  eMax = computeEMax();
+  dipoles = detectDipoles();
+  clusters = detectClusters();
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ COORDENADAS CANVAS ↔ FÍSICAS                                 ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+function toCanvas(x, y) {
+  const W = cw(), H = ch();
+  const cx = W / 2 + (x / L) * (W * 0.45);
+  const cy = H / 2 - (y / L) * (H * 0.45);
+  return { cx, cy };
+}
+function fromCanvas(cx, cy) {
+  const W = cw(), H = ch();
+  const x = (cx - W / 2) / (W * 0.45) * L;
+  const y = -(cy - H / 2) / (H * 0.45) * L;
+  return { x, y };
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ MÓDULO RENDER — dibujo principal                             ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+
+function isDark() {
+  return document.documentElement.dataset.theme === 'dark';
+}
+
+function getCssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function draw() {
+  const W = cw(), H = ch();
+  mCtx.clearRect(0, 0, W, H);
+
+  // fondo
+  mCtx.fillStyle = getCssVar('--canvas-bg');
+  mCtx.fillRect(0, 0, W, H);
+
+  // grid
+  mCtx.strokeStyle = getCssVar('--canvas-grid');
+  mCtx.lineWidth = 0.5;
+  const step = (W * 0.45) / (L / 2);
+  for (let gx = W/2 % step; gx <= W; gx += step) {
+    mCtx.beginPath(); mCtx.moveTo(gx, 0); mCtx.lineTo(gx, H); mCtx.stroke();
+  }
+  for (let gy = H/2 % step; gy <= H; gy += step) {
+    mCtx.beginPath(); mCtx.moveTo(0, gy); mCtx.lineTo(W, gy); mCtx.stroke();
+  }
+
+  // borde del dominio
+  const p0 = toCanvas(-L, -L), p1 = toCanvas(L, L);
+  mCtx.strokeStyle = getCssVar('--canvas-border');
+  mCtx.lineWidth = 1.5;
+  mCtx.setLineDash([6, 4]);
+  mCtx.strokeRect(p0.cx, p1.cy, p1.cx - p0.cx, p0.cy - p1.cy);
+  mCtx.setLineDash([]);
+
+  // capas opcionales
+  if (vizMode === 'potential' || showHeat)   drawHeatmap();
+  if (showEquip)                              drawEquipotentials();
+  if (vizMode === 'field' || showField)       drawFieldArrows();
+  if (showStream)                             drawStreamlines();
+  if (showStruct)                             drawStructures();
+  drawCharges();
+  drawLegend();
+}
+
+/**
+ * Mapa de calor del potencial V(r).
+ * Paleta divergente: rojo (V>0) - blanco/gris (V≈0) - azul (V<0).
+ */
+function drawHeatmap() {
+  const W = cw(), H = ch();
+  const gx = GRID_RES, gy = GRID_RES;
+  const pw = W / gx, ph = H / gy;
+  const vals = new Float32Array(gx * gy);
+  let maxV = 0;
+  for (let i = 0; i < gy; i++) {
+    for (let j = 0; j < gx; j++) {
+      const { x, y } = fromCanvas(j * pw + pw/2, i * ph + ph/2);
+      const v = potential(x, y);
+      vals[i * gx + j] = v;
+      if (Math.abs(v) > maxV) maxV = Math.abs(v);
+    }
+  }
+  if (maxV === 0) maxV = 1;
+  // suavizado: cap al percentil ~90 para evitar dominancia de polos cercanos
+  const cap = maxV * 0.65;
+  const dark = isDark();
+  const alpha = dark ? 0.42 : 0.38;
+  for (let i = 0; i < gy; i++) {
+    for (let j = 0; j < gx; j++) {
+      let v = vals[i * gx + j];
+      const t = Math.max(-1, Math.min(1, v / cap));
+      let r, g, b;
+      if (t > 0) {
+        // positivo → rojo/rosa
+        r = Math.round(225 + 30 * (1 - t));
+        g = Math.round(180 * (1 - t) + 100);
+        b = Math.round(160 * (1 - t) + 80);
+      } else {
+        // negativo → azul
+        const u = -t;
+        r = Math.round(180 * (1 - u) + 70);
+        g = Math.round(200 * (1 - u) + 130);
+        b = Math.round(225 + 30 * (1 - u));
+      }
+      mCtx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
+      mCtx.fillRect(j * pw, i * ph, pw + 1, ph + 1);
+    }
+  }
+}
+
+/**
+ * Flechas del campo eléctrico, escaladas logarítmicamente.
+ */
+function drawFieldArrows() {
+  const W = cw(), H = ch();
+  const res = FIELD_RES;
+  const dark = isDark();
+  const arrowColor = dark ? 'rgba(126,192,255,0.65)' : 'rgba(94,168,224,0.6)';
+
+  // primer pase: muestrear todas las magnitudes para normalizar
+  const pts = [];
+  let magMax = 0;
+  for (let i = 1; i < res; i++) {
+    for (let j = 1; j < res; j++) {
+      const cx2 = j * W / res;
+      const cy2 = i * H / res;
+      const { x, y } = fromCanvas(cx2, cy2);
+      const { Ex, Ey } = electricField(x, y);
+      const mag = Math.sqrt(Ex*Ex + Ey*Ey);
+      if (mag > magMax) magMax = mag;
+      pts.push({ cx2, cy2, Ex, Ey, mag });
+    }
+  }
+  if (magMax === 0) return;
+
+  mCtx.strokeStyle = arrowColor;
+  mCtx.fillStyle = arrowColor;
+  mCtx.lineWidth = 1.1;
+
+  for (const p of pts) {
+    if (p.mag < magMax * 0.005) continue;
+    // escalado logarítmico para que las flechas no se vuelvan invisibles lejos
+    const norm = Math.log10(1 + 9 * p.mag / magMax) / Math.log10(10);
+    const scale = 6 + norm * 14;
+    const nx2 = p.Ex / p.mag, ny2 = p.Ey / p.mag;
+    const ex = p.cx2 + nx2 * scale, ey = p.cy2 - ny2 * scale;
+    mCtx.beginPath();
+    mCtx.moveTo(p.cx2, p.cy2); mCtx.lineTo(ex, ey);
+    mCtx.stroke();
+    // cabeza
+    const ax = ex - nx2*5 + ny2*3;
+    const ay = ey + ny2*5 + nx2*3;
+    const ax2 = ex - nx2*5 - ny2*3;
+    const ay2 = ey + ny2*5 - nx2*3;
+    mCtx.beginPath();
+    mCtx.moveTo(ex, ey); mCtx.lineTo(ax, ay); mCtx.lineTo(ax2, ay2);
+    mCtx.closePath(); mCtx.fill();
+  }
+}
+
+/**
+ * Streamlines (líneas de flujo): integración por Runge-Kutta de orden 4
+ * sobre el campo E. Comienzan en cargas positivas, terminan en negativas
+ * o salen del dominio.
+ */
+function drawStreamlines() {
+  const dark = isDark();
+  const dxStep = 0.18;       // paso de integración
+  const maxSteps = 500;
+  const lines = [];
+
+  // sembrar desde cargas positivas (o de la primera carga si todas son positivas)
+  const seeds = charges.filter(c => c.q > 0);
+  const sources = seeds.length ? seeds : charges.slice(0, Math.min(3, charges.length));
+
+  for (const c of sources) {
+    const nPerCharge = 8;
+    for (let k = 0; k < nPerCharge; k++) {
+      const a0 = (k / nPerCharge) * 2 * Math.PI;
+      const r0 = epsilon * 4;
+      let x = c.x + r0 * Math.cos(a0);
+      let y = c.y + r0 * Math.sin(a0);
+      const line = [[x, y]];
+      for (let s = 0; s < maxSteps; s++) {
+        // RK4
+        const k1 = electricField(x, y);
+        const m1 = Math.sqrt(k1.Ex*k1.Ex + k1.Ey*k1.Ey);
+        if (m1 === 0) break;
+        const sgn = c.q > 0 ? 1 : -1;
+        const f = (px, py) => {
+          const f0 = electricField(px, py);
+          const m = Math.sqrt(f0.Ex*f0.Ex + f0.Ey*f0.Ey) || 1;
+          return { vx: sgn * f0.Ex / m, vy: sgn * f0.Ey / m };
+        };
+        const a = f(x, y);
+        const b = f(x + dxStep/2 * a.vx, y + dxStep/2 * a.vy);
+        const cc = f(x + dxStep/2 * b.vx, y + dxStep/2 * b.vy);
+        const d = f(x + dxStep * cc.vx, y + dxStep * cc.vy);
+        x += dxStep / 6 * (a.vx + 2*b.vx + 2*cc.vx + d.vx);
+        y += dxStep / 6 * (a.vy + 2*b.vy + 2*cc.vy + d.vy);
+        line.push([x, y]);
+        if (Math.abs(x) > L * 1.05 || Math.abs(y) > L * 1.05) break;
+        // termina si llega cerca de una carga del signo opuesto
+        let stop = false;
+        for (const cc2 of charges) {
+          if (cc2.q * c.q < 0 && Math.hypot(x - cc2.x, y - cc2.y) < epsilon * 3) {
+            stop = true; break;
+          }
+        }
+        if (stop) break;
+      }
+      lines.push(line);
+    }
+  }
+
+  // dibujo
+  const grad = mCtx.createLinearGradient(0, 0, cw(), ch());
+  if (dark) {
+    grad.addColorStop(0, 'rgba(126,192,255,0.55)');
+    grad.addColorStop(1, 'rgba(184,174,240,0.55)');
+  } else {
+    grad.addColorStop(0, 'rgba(94,168,224,0.55)');
+    grad.addColorStop(1, 'rgba(155,146,212,0.55)');
+  }
+  mCtx.strokeStyle = grad;
+  mCtx.lineWidth = 1.2;
+  mCtx.lineCap = 'round';
+  for (const line of lines) {
+    if (line.length < 2) continue;
+    mCtx.beginPath();
+    for (let s = 0; s < line.length; s++) {
+      const p = toCanvas(line[s][0], line[s][1]);
+      s === 0 ? mCtx.moveTo(p.cx, p.cy) : mCtx.lineTo(p.cx, p.cy);
+    }
+    mCtx.stroke();
+  }
+}
+
+/**
+ * Curvas equipotenciales reales con marching squares.
+ * Cada nivel produce una curva continua dibujada con líneas suaves.
+ */
+function drawEquipotentials() {
+  const W = cw(), H = ch();
+  const gx = EQUIP_RES, gy = EQUIP_RES;
+  const pw = W / gx, ph = H / gy;
+  const grid = new Float32Array(gx * gy);
+  let absMax = 0;
+  for (let i = 0; i < gy; i++) {
+    for (let j = 0; j < gx; j++) {
+      const { x, y } = fromCanvas(j * pw, i * ph);
+      const v = potential(x, y);
+      grid[i * gx + j] = v;
+      if (Math.abs(v) > absMax) absMax = Math.abs(v);
+    }
+  }
+  if (absMax === 0) return;
+  const cap = absMax * 0.7;
+  const levels = [-0.6, -0.4, -0.25, -0.12, -0.05, 0.05, 0.12, 0.25, 0.4, 0.6].map(v => v * cap);
+  const dark = isDark();
+
+  for (const level of levels) {
+    const colorPos = dark ? 'rgba(255,160,170,0.70)' : 'rgba(208,80,80,0.55)';
+    const colorNeg = dark ? 'rgba(140,180,255,0.70)' : 'rgba(70,110,200,0.55)';
+    const colorZero = dark ? 'rgba(180,170,220,0.6)' : 'rgba(155,146,212,0.55)';
+    mCtx.strokeStyle = Math.abs(level) < 1e-3 ? colorZero : (level > 0 ? colorPos : colorNeg);
+    mCtx.lineWidth = Math.abs(level) < 1e-3 ? 1.1 : 0.9;
+
+    for (let i = 0; i < gy - 1; i++) {
+      for (let j = 0; j < gx - 1; j++) {
+        const v00 = grid[i * gx + j];
+        const v10 = grid[(i+1) * gx + j];
+        const v01 = grid[i * gx + (j+1)];
+        const v11 = grid[(i+1) * gx + (j+1)];
+        const pts = [];
+        if ((v00 - level) * (v10 - level) < 0) {
+          const t = (level - v00) / (v10 - v00);
+          pts.push([j * pw, (i + t) * ph]);
+        }
+        if ((v00 - level) * (v01 - level) < 0) {
+          const t = (level - v00) / (v01 - v00);
+          pts.push([(j + t) * pw, i * ph]);
+        }
+        if ((v10 - level) * (v11 - level) < 0) {
+          const t = (level - v10) / (v11 - v10);
+          pts.push([(j + t) * pw, (i + 1) * ph]);
+        }
+        if ((v01 - level) * (v11 - level) < 0) {
+          const t = (level - v01) / (v11 - v01);
+          pts.push([(j + 1) * pw, (i + t) * ph]);
+        }
+        if (pts.length >= 2) {
+          mCtx.beginPath();
+          mCtx.moveTo(pts[0][0], pts[0][1]);
+          mCtx.lineTo(pts[1][0], pts[1][1]);
+          if (pts.length === 4) {
+            mCtx.moveTo(pts[2][0], pts[2][1]);
+            mCtx.lineTo(pts[3][0], pts[3][1]);
+          }
+          mCtx.stroke();
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Resalta estructuras detectadas (dipolos y clusters).
+ */
+function drawStructures() {
+  const dark = isDark();
+  // dipolos: línea fina punteada uniendo +/-
+  if (dipoles.length) {
+    mCtx.setLineDash([3, 3]);
+    mCtx.lineWidth = 1.2;
+    mCtx.strokeStyle = dark ? 'rgba(255,156,196,0.75)' : 'rgba(216,120,160,0.7)';
+    for (const [i, j] of dipoles) {
+      const a = toCanvas(charges[i].x, charges[i].y);
+      const b = toCanvas(charges[j].x, charges[j].y);
+      mCtx.beginPath();
+      mCtx.moveTo(a.cx, a.cy); mCtx.lineTo(b.cx, b.cy);
+      mCtx.stroke();
+    }
+    mCtx.setLineDash([]);
+  }
+  // clusters: contorno suave alrededor del centroide
+  if (clusters.length) {
+    mCtx.strokeStyle = dark ? 'rgba(110,232,184,0.65)' : 'rgba(77,184,145,0.6)';
+    mCtx.fillStyle = dark ? 'rgba(110,232,184,0.10)' : 'rgba(77,184,145,0.08)';
+    mCtx.lineWidth = 1.2;
+    for (const cl of clusters) {
+      let cx = 0, cy = 0;
+      let maxR = 0;
+      for (const idx of cl) { cx += charges[idx].x; cy += charges[idx].y; }
+      cx /= cl.length; cy /= cl.length;
+      for (const idx of cl) {
+        const r = Math.hypot(charges[idx].x - cx, charges[idx].y - cy);
+        if (r > maxR) maxR = r;
+      }
+      const center = toCanvas(cx, cy);
+      const rPx = (maxR + 0.6) * (cw() * 0.45) / L;
+      mCtx.beginPath();
+      mCtx.arc(center.cx, center.cy, rPx, 0, Math.PI * 2);
+      mCtx.fill(); mCtx.stroke();
+    }
+  }
+}
+
+/**
+ * Cargas: glow + círculo + signo. En modo oscuro usan brillo neón.
+ */
+function drawCharges() {
+  const dark = isDark();
+  for (const c of charges) {
+    const { cx, cy } = toCanvas(c.x, c.y);
+    const isPos = c.q > 0;
+    const colorMain = isPos ? getCssVar('--charge-pos') : getCssVar('--charge-neg');
+    const colorEdge = isPos ? getCssVar('--charge-pos-dark') : getCssVar('--charge-neg-dark');
+    const glowVar = isPos ? '--glow-pos' : '--glow-neg';
+    const glowRGB = getCssVar(glowVar);
+
+    // glow exterior
+    const glowR = dark ? 22 : 16;
+    const glowAlpha = dark ? 0.55 : 0.40;
+    const grad = mCtx.createRadialGradient(cx, cy, 2, cx, cy, glowR);
+    grad.addColorStop(0, `rgba(${glowRGB},${glowAlpha})`);
+    grad.addColorStop(1, `rgba(${glowRGB},0)`);
+    mCtx.beginPath();
+    mCtx.arc(cx, cy, glowR, 0, Math.PI * 2);
+    mCtx.fillStyle = grad;
+    mCtx.fill();
+
+    // círculo de carga
+    mCtx.beginPath();
+    mCtx.arc(cx, cy, 7.5, 0, Math.PI * 2);
+    mCtx.fillStyle = colorMain;
+    mCtx.fill();
+    mCtx.strokeStyle = colorEdge;
+    mCtx.lineWidth = 1.5;
+    mCtx.stroke();
+
+    // signo
+    mCtx.fillStyle = 'white';
+    mCtx.font = 'bold 10px Syne, sans-serif';
+    mCtx.textAlign = 'center';
+    mCtx.textBaseline = 'middle';
+    mCtx.fillText(isPos ? '+' : '−', cx, cy);
+  }
+}
+
+/**
+ * Leyenda mini en esquina inferior del canvas principal.
+ */
+function drawLegend() {
+  const W = cw(), H = ch();
+  mCtx.font = '10px DM Mono, monospace';
+  mCtx.textAlign = 'right';
+  mCtx.textBaseline = 'bottom';
+  mCtx.fillStyle = getCssVar('--text2');
+  mCtx.fillText(`ε=${epsilon.toFixed(2)} · L=${L} · N=${charges.length}`, W - 10, H - 8);
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ DETECCIÓN DE CONVERGENCIA                                    ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+const CONV_WINDOW = 100;
+const CONV_THRESH = 0.0004;
+
+function checkConvergence() {
+  if (converged || energyHistory.length < CONV_WINDOW * 2) return;
+  const recent = energyHistory.slice(-CONV_WINDOW);
+  const mn = Math.min(...recent), mx = Math.max(...recent);
+  const baseline = Math.abs(currentEnergy) || 1;
+  const relVar = (mx - mn) / baseline;
+  if (relVar < CONV_THRESH) {
+    converged = true;
+    convergenceIter = iteration;
+    convergedTime = startTime ? (Date.now() - startTime) / 1000 : null;
+    setStatus('converged');
+    document.getElementById('conv-badge').style.display = 'block';
+    document.getElementById('eg-conviter').textContent = iteration.toLocaleString();
+    const phaseBadge = document.getElementById('phase-badge');
+    phaseBadge.style.background = 'var(--menta-light)';
+    phaseBadge.style.color = 'var(--menta-dark)';
+    phaseBadge.style.borderColor = 'var(--menta)';
+    phaseBadge.textContent = 'Fase: Equilibrio ✓';
+    document.getElementById('energy-explain').innerHTML =
+      '<strong style="color:var(--menta-dark);">✓ Convergencia alcanzada</strong> — La curva de energía se ha aplanado completamente. El sistema encontró un mínimo local de energía electrostática. Las cargas están en equilibrio: ningún movimiento individual reduce más la energía total.';
+    running = false;
+    if (animId) cancelAnimationFrame(animId);
+  }
+}
+
+function updatePhaseBadge() {
+  if (converged) return;
+  const badge = document.getElementById('phase-badge');
+  if (energyHistory.length < 10) {
+    badge.textContent = 'Fase: Iniciando';
+    return;
+  }
+  const recent20 = energyHistory.slice(-20);
+  const drop = recent20[0] - recent20[recent20.length - 1];
+  const rel = Math.abs(drop) / (Math.abs(currentEnergy) || 1);
+  if (rel > 0.005) {
+    badge.textContent = 'Fase: Descenso activo ↘';
+    badge.style.background = 'var(--azul-light)';
+    badge.style.color = 'var(--azul-dark)';
+    badge.style.borderColor = 'var(--azul)';
+  } else if (rel > 0.0005) {
+    badge.textContent = 'Fase: Estabilizando ~';
+    badge.style.background = 'var(--amber)';
+    badge.style.color = 'var(--amber-dark)';
+    badge.style.borderColor = 'var(--amber-dark)';
+  } else {
+    badge.textContent = 'Fase: Plateau';
+    badge.style.background = 'var(--menta-light)';
+    badge.style.color = 'var(--menta-dark)';
+    badge.style.borderColor = 'var(--menta)';
+  }
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ MÓDULO CHART — gráfica de energía U(t)                       ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+let chartLayout = null;        // guardado para tooltips
+let hoverFrameIdx = null;
+
+function drawEnergy() {
+  const W = ecw(), H = ech();
+  eCtx.clearRect(0, 0, W, H);
+  eCtx.fillStyle = getCssVar('--canvas-bg');
+  eCtx.fillRect(0, 0, W, H);
+
+  if (energyHistory.length < 2) {
+    eCtx.fillStyle = getCssVar('--text3');
+    eCtx.font = '13px Syne, sans-serif';
+    eCtx.textAlign = 'center';
+    eCtx.textBaseline = 'middle';
+    eCtx.fillText('Inicia la simulación para ver la evolución energética', W/2, H/2);
+    chartLayout = null;
+    return;
+  }
+
+  const pad = { l: 78, r: 28, t: 24, b: 42 };
+  const cW = W - pad.l - pad.r, cH = H - pad.t - pad.b;
+  const vals = energyHistory;
+  const mn = Math.min(...vals), mx = Math.max(...vals);
+  const margin = (mx - mn) * 0.08 || Math.abs(mn) * 0.05 || 1;
+  const yMin = mn - margin, yMax = mx + margin;
+  const yRange = yMax - yMin || 1;
+
+  const px = (i) => pad.l + (i / Math.max(1, vals.length - 1)) * cW;
+  const py = (v) => pad.t + cH - ((v - yMin) / yRange) * cH;
+
+  chartLayout = { pad, cW, cH, vals, yMin, yMax, yRange, px, py, W, H };
+
+  // ── zona plateau ──
+  if (converged && convergenceIter !== null) {
+    const stepsPerFrame = speed;
+    const lastFrameForConv = Math.min(vals.length - 1, Math.floor(convergenceIter / stepsPerFrame));
+    const startIdx = Math.max(0, lastFrameForConv - Math.floor(CONV_WINDOW / Math.max(1, stepsPerFrame)));
+    const x0 = px(startIdx);
+    eCtx.fillStyle = 'rgba(77,184,145,0.12)';
+    eCtx.fillRect(x0, pad.t, pad.l + cW - x0, cH);
+    eCtx.strokeStyle = 'rgba(77,184,145,0.55)';
+    eCtx.lineWidth = 1.5;
+    eCtx.setLineDash([5, 4]);
+    eCtx.beginPath(); eCtx.moveTo(x0, pad.t); eCtx.lineTo(x0, pad.t + cH); eCtx.stroke();
+    eCtx.setLineDash([]);
+    eCtx.fillStyle = 'rgba(77,184,145,0.85)';
+    eCtx.font = '10px Syne, sans-serif';
+    eCtx.textAlign = 'left';
+    eCtx.fillText('↑ equilibrio', x0 + 5, pad.t + 13);
+  }
+
+  // ── grid horizontal y ticks Y ──
+  const yTicks = 6;
+  eCtx.setLineDash([3, 5]);
+  eCtx.lineWidth = 0.5;
+  for (let g = 0; g <= yTicks; g++) {
+    const v = yMin + (g / yTicks) * yRange;
+    const gy2 = py(v);
+    eCtx.strokeStyle = getCssVar('--canvas-grid');
+    eCtx.beginPath(); eCtx.moveTo(pad.l, gy2); eCtx.lineTo(pad.l + cW, gy2); eCtx.stroke();
+    eCtx.fillStyle = getCssVar('--text2');
+    eCtx.font = '10px DM Mono, monospace';
+    eCtx.textAlign = 'right';
+    eCtx.textBaseline = 'middle';
+    eCtx.fillText(fmtE(v), pad.l - 8, gy2);
+  }
+  eCtx.setLineDash([]);
+
+  // ejes
+  eCtx.strokeStyle = getCssVar('--canvas-border');
+  eCtx.lineWidth = 1;
+  eCtx.beginPath();
+  eCtx.moveTo(pad.l, pad.t); eCtx.lineTo(pad.l, pad.t + cH + 1);
+  eCtx.lineTo(pad.l + cW, pad.t + cH + 1); eCtx.stroke();
+
+  // línea U mínima
+  const pyMin = py(mn);
+  eCtx.strokeStyle = 'rgba(77,184,145,0.7)';
+  eCtx.lineWidth = 1.5;
+  eCtx.setLineDash([8, 5]);
+  eCtx.beginPath(); eCtx.moveTo(pad.l, pyMin); eCtx.lineTo(pad.l + cW, pyMin); eCtx.stroke();
+  eCtx.setLineDash([]);
+  eCtx.fillStyle = 'rgba(77,184,145,0.85)';
+  eCtx.font = '10px DM Mono, monospace';
+  eCtx.textAlign = 'left';
+  eCtx.textBaseline = 'bottom';
+  eCtx.fillText('U_min = ' + fmtE(mn), pad.l + 4, pyMin - 3);
+
+  // área bajo la curva
+  eCtx.beginPath();
+  eCtx.moveTo(px(0), pad.t + cH);
+  vals.forEach((v, i) => { eCtx.lineTo(px(i), py(v)); });
+  eCtx.lineTo(px(vals.length - 1), pad.t + cH);
+  eCtx.closePath();
+  const gradFill = eCtx.createLinearGradient(0, pad.t, 0, pad.t + cH);
+  if (isDark()) {
+    gradFill.addColorStop(0, 'rgba(184,174,240,0.35)');
+    gradFill.addColorStop(1, 'rgba(184,174,240,0.02)');
+  } else {
+    gradFill.addColorStop(0, 'rgba(155,146,212,0.30)');
+    gradFill.addColorStop(1, 'rgba(155,146,212,0.02)');
+  }
+  eCtx.fillStyle = gradFill;
+  eCtx.fill();
+
+  // línea suavizada (cardinal spline)
+  eCtx.beginPath();
+  vals.forEach((v, i) => { i === 0 ? eCtx.moveTo(px(i), py(v)) : eCtx.lineTo(px(i), py(v)); });
+  eCtx.strokeStyle = getCssVar('--lila-dark');
+  eCtx.lineWidth = 2.5;
+  eCtx.lineJoin = 'round';
+  eCtx.lineCap = 'round';
+  eCtx.stroke();
+
+  // punto actual
+  const lastX = px(vals.length - 1), lastY = py(vals[vals.length - 1]);
+  eCtx.beginPath();
+  eCtx.arc(lastX, lastY, 5, 0, Math.PI * 2);
+  eCtx.fillStyle = converged ? getCssVar('--menta-dark') : getCssVar('--lila-dark');
+  eCtx.fill();
+  eCtx.strokeStyle = getCssVar('--surface');
+  eCtx.lineWidth = 1.5;
+  eCtx.stroke();
+
+  // ticks X
+  const xTicks = Math.min(8, vals.length - 1);
+  eCtx.fillStyle = getCssVar('--text2');
+  eCtx.font = '10px DM Mono, monospace';
+  eCtx.textAlign = 'center';
+  eCtx.textBaseline = 'top';
+  for (let t = 0; t <= xTicks; t++) {
+    const idx = Math.round((t / xTicks) * (vals.length - 1));
+    eCtx.fillText(idx.toString(), px(idx), pad.t + cH + 6);
+  }
+
+  // etiquetas de ejes
+  eCtx.save();
+  eCtx.translate(18, pad.t + cH / 2);
+  eCtx.rotate(-Math.PI / 2);
+  eCtx.fillStyle = getCssVar('--text2');
+  eCtx.font = '11px Syne, sans-serif';
+  eCtx.textAlign = 'center';
+  eCtx.textBaseline = 'middle';
+  eCtx.fillText('Energía U (J)', 0, 0);
+  eCtx.restore();
+  eCtx.fillStyle = getCssVar('--text2');
+  eCtx.font = '11px Syne, sans-serif';
+  eCtx.textAlign = 'center';
+  eCtx.textBaseline = 'bottom';
+  eCtx.fillText('Frames de simulación', pad.l + cW / 2, H - 4);
+
+  if (converged) {
+    eCtx.fillStyle = 'rgba(77,184,145,0.9)';
+    eCtx.font = '500 11px Syne, sans-serif';
+    eCtx.textAlign = 'center';
+    eCtx.fillText('⊙ Plateau alcanzado', lastX, lastY - 18);
+  }
+
+  // marcador del hover
+  if (hoverFrameIdx !== null && hoverFrameIdx >= 0 && hoverFrameIdx < vals.length) {
+    const hx = px(hoverFrameIdx), hy = py(vals[hoverFrameIdx]);
+    eCtx.strokeStyle = getCssVar('--text3');
+    eCtx.lineWidth = 0.8;
+    eCtx.setLineDash([3, 3]);
+    eCtx.beginPath(); eCtx.moveTo(hx, pad.t); eCtx.lineTo(hx, pad.t + cH); eCtx.stroke();
+    eCtx.setLineDash([]);
+    eCtx.beginPath();
+    eCtx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+    eCtx.fillStyle = getCssVar('--lila-dark');
+    eCtx.fill();
+    eCtx.strokeStyle = getCssVar('--surface');
+    eCtx.lineWidth = 1.5;
+    eCtx.stroke();
+  }
+}
+
+/* tooltip handler */
+energyCanvas.addEventListener('mousemove', (e) => {
+  if (!chartLayout) return;
+  const rect = energyCanvas.getBoundingClientRect();
+  const xC = (e.clientX - rect.left);
+  const { pad, cW, vals } = chartLayout;
+  if (xC < pad.l || xC > pad.l + cW) {
+    hoverFrameIdx = null;
+    document.getElementById('e-tooltip').classList.remove('show');
+    drawEnergy();
+    return;
+  }
+  const t = (xC - pad.l) / cW;
+  const idx = Math.round(t * (vals.length - 1));
+  hoverFrameIdx = idx;
+  const tip = document.getElementById('e-tooltip');
+  tip.classList.add('show');
+  tip.style.left = (xC + 12) + 'px';
+  tip.style.top = (e.clientY - rect.top + 6) + 'px';
+  tip.innerHTML = `Frame: <b>${idx}</b><br>U: <b>${fmtE(vals[idx])}</b> J`;
+  drawEnergy();
+});
+energyCanvas.addEventListener('mouseleave', () => {
+  hoverFrameIdx = null;
+  document.getElementById('e-tooltip').classList.remove('show');
+  drawEnergy();
+});
+
+/**
+ * Formato compacto para valores grandes/pequeños.
+ */
+function fmtE(v) {
+  const a = Math.abs(v);
+  if (!isFinite(v)) return '∞';
+  if (a === 0) return '0';
+  if (a > 1e12) return (v/1e12).toFixed(2) + 'T';
+  if (a > 1e9)  return (v/1e9).toFixed(2)  + 'G';
+  if (a > 1e6)  return (v/1e6).toFixed(2)  + 'M';
+  if (a > 1e3)  return (v/1e3).toFixed(2)  + 'k';
+  if (a < 0.01) return v.toExponential(2);
+  return v.toFixed(2);
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ LOOP PRINCIPAL                                               ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+function gameLoop() {
+  if (!running) return;
+  const stepsPerFrame = speed;
+  for (let s = 0; s < stepsPerFrame; s++) {
+    simStep();
+    iteration++;
+  }
+  // re-sync exacto cada 500 iteraciones para evitar drift numérico
+  if (iteration % 500 < stepsPerFrame) {
+    currentEnergy = totalEnergy(charges);
+  }
+  if (currentEnergy < minEnergy) minEnergy = currentEnergy;
+
+  energyHistory.push(currentEnergy);
+  if (energyHistory.length > 2500) energyHistory.shift();
+
+  // análisis cada ANALYSIS_INTERVAL frames
+  analysisFrame++;
+  if (analysisFrame >= ANALYSIS_INTERVAL) {
+    analysisFrame = 0;
+    runAnalysis();
+  }
+
+  checkConvergence();
+  updatePhaseBadge();
+
+  dataLog.push({
+    iter: iteration,
+    energy: currentEnergy,
+    npos: charges.filter(c => c.q > 0).length,
+    nneg: charges.filter(c => c.q < 0).length,
+    rmin: rMin,
+    emax: eMax,
+    accepted, rejected
+  });
+
+  // panel de energía (strip)
+  if (initialEnergy !== null) {
+    const denom = Math.abs(initialEnergy) || 1;
+    const pct = ((Math.abs(initialEnergy) - Math.abs(currentEnergy)) / denom * 100);
+    document.getElementById('eg-ucur').textContent = fmtE(currentEnergy);
+    document.getElementById('eg-umin').textContent = fmtE(minEnergy);
+    document.getElementById('eg-drop').textContent = pct.toFixed(1) + '%';
+  }
+
+  updateUI();
+  draw();
+  drawEnergy();
+  animId = requestAnimationFrame(gameLoop);
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ MÓDULO UI                                                    ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+function updateUI() {
+  const npos = charges.filter(c => c.q > 0).length;
+  const nneg = charges.filter(c => c.q < 0).length;
+  const elapsed = startTime ? ((Date.now() - startTime) / 1000).toFixed(1) : '0.0';
+  const rate = iteration > 0 ? ((accepted / iteration) * 100).toFixed(1) + '%' : '—';
+  const convPct = Math.max(0, Math.min(100, (accepted / Math.max(iteration, 1)) * 160));
+
+  document.getElementById('ic-iter').textContent = iteration.toLocaleString();
+  document.getElementById('ic-energy').textContent = fmtE(currentEnergy);
+  document.getElementById('ic-accept').textContent = accepted.toLocaleString();
+  document.getElementById('ic-reject').textContent = rejected.toLocaleString();
+  document.getElementById('ic-rmin').textContent = rMin !== Infinity ? rMin.toFixed(3) : '—';
+  document.getElementById('ic-emax').textContent = eMax > 0 ? fmtE(eMax) : '—';
+
+  // marcado de r_min crítico
+  const icRmin = document.getElementById('ic-rmin');
+  icRmin.className = 'info-cell-val';
+  const warnEl = document.getElementById('warn-collision');
+  const hdrWarn = document.getElementById('hdr-warn');
+  if (rMin < 0.01 && rMin > 0) {
+    icRmin.classList.add('danger');
+    warnEl.classList.add('show');
+    hdrWarn.style.display = 'inline-block';
+    document.getElementById('warn-text').textContent = `r_min = ${rMin.toFixed(4)} — singularidad amortiguada por ε`;
+  } else if (rMin < 0.05) {
+    icRmin.classList.add('warn');
+    warnEl.classList.remove('show');
+    hdrWarn.style.display = 'none';
+  } else {
+    warnEl.classList.remove('show');
+    hdrWarn.style.display = 'none';
+  }
+
+  // panel derecho
+  document.getElementById('st-energy').textContent = fmtE(currentEnergy);
+  document.getElementById('st-emin').textContent   = minEnergy === Infinity ? '—' : fmtE(minEnergy);
+  document.getElementById('st-einit').textContent  = initialEnergy === null ? '—' : fmtE(initialEnergy);
+  document.getElementById('st-edelta').textContent = initialEnergy === null ? '—' : fmtE(currentEnergy - initialEnergy);
+  document.getElementById('st-iter').textContent   = iteration.toLocaleString();
+  document.getElementById('st-time').textContent   = elapsed;
+  document.getElementById('st-rate').textContent   = rate;
+  document.getElementById('st-dipoles').textContent = dipoles.length;
+  document.getElementById('st-clusters').textContent = clusters.length;
+  document.getElementById('st-state').textContent = converged ? 'Equilibrio' : (running ? 'Activo' : 'Pausado');
+
+  document.getElementById('lbl-npos').textContent = npos + ' +';
+  document.getElementById('lbl-nneg').textContent = nneg + ' −';
+  document.getElementById('hdr-n').textContent = charges.length;
+  document.getElementById('conv-bar').style.width = convPct + '%';
+
+  updatePhysicsAnalysis();
+}
+
+/**
+ * Análisis físico inteligente: genera explicaciones según el estado actual.
+ */
+function updatePhysicsAnalysis() {
+  const section = document.getElementById('physics-section');
+  const items = [];
+
+  // 1) razón principal del descenso
+  if (!running && iteration === 0) {
+    items.push({
+      cls: '',
+      html: '<strong>Esperando inicio.</strong> Pulsa ▶ para que el sistema comience a minimizar la energía electrostática mediante un descenso aleatorio (Metropolis a T=0).'
+    });
+  } else {
+    if (mixMode) {
+      const ratio = currentEnergy < 0 ? 'dominado por pares atractivos (U<0)' : 'dominado por pares repulsivos (U>0)';
+      items.push({
+        cls: '',
+        html: `<strong>Estado actual:</strong> sistema ${ratio}. Las cargas opuestas se acercan formando dipolos; las del mismo signo se repelen al máximo posible.`
+      });
+    } else {
+      items.push({
+        cls: '',
+        html: '<strong>Sistema puramente repulsivo:</strong> todas las cargas tienen el mismo signo, por lo que U > 0 siempre. El sistema busca distribuirlas en una configuración tipo "cristal de Wigner" en el borde del dominio.'
+      });
+    }
+  }
+
+  // 2) dipolos detectados
+  if (dipoles.length > 0) {
+    items.push({
+      cls: 'detect-dipole',
+      html: `<strong>${dipoles.length} dipolo${dipoles.length>1?'s':''} detectado${dipoles.length>1?'s':''}.</strong> Pares (+/−) mutuamente cercanos. La energía de un dipolo aislado es U ≈ −kq²/r — son estructuras locales muy estables.`
+    });
+  }
+
+  // 3) clusters
+  if (clusters.length > 0) {
+    const total = clusters.reduce((s, c) => s + c.length, 0);
+    items.push({
+      cls: 'detect-cluster',
+      html: `<strong>${clusters.length} cluster${clusters.length>1?'s':''} (${total} cargas).</strong> Agrupaciones densas detectadas. Reducen la entropía espacial y suelen formarse en sistemas mixtos cerca del equilibrio.`
+    });
+  }
+
+  // 4) advertencia r_min
+  if (rMin < 0.01 && rMin > 0 && iteration > 0) {
+    items.push({
+      cls: 'warn',
+      html: `<strong>r_min ≈ ${rMin.toFixed(4)}:</strong> dos cargas están muy próximas, pero la singularidad fue suavizada por ε = ${epsilon.toFixed(2)}. La energía permanece finita.`
+    });
+  }
+
+  // 5) interpretación de convergencia
+  if (converged) {
+    items.push({
+      cls: 'detect-cluster',
+      html: `<strong>Convergencia a t = ${convergedTime !== null ? convergedTime.toFixed(1) : '—'} s.</strong> En la ventana reciente, la energía varía menos del ${(CONV_THRESH*100).toFixed(2)}%. El sistema está en un mínimo local — no necesariamente el global.`
+    });
+  } else if (energyHistory.length > 30 && initialEnergy !== null) {
+    const pct = ((Math.abs(initialEnergy) - Math.abs(currentEnergy)) / Math.abs(initialEnergy) * 100);
+    if (pct > 1) {
+      items.push({
+        cls: '',
+        html: `<strong>Reducción energética del ${pct.toFixed(1)}%</strong> respecto al estado inicial. El descenso es más rápido al inicio (configuraciones malas abundan) y se ralentiza al acercarse al mínimo.`
+      });
+    }
+  }
+
+  // render
+  section.innerHTML = items.map(it =>
+    `<div class="physics-item ${it.cls}"><p>${it.html}</p></div>`
+  ).join('');
+}
+
+function setStatus(s) {
+  ['status-dot', 'status-dot2'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.className = 'status-dot ' + s;
+  });
+  const labels = { running: 'Simulando', stopped: 'Detenido', converged: 'Convergido' };
+  const txt = document.getElementById('status-txt');
+  if (txt) txt.textContent = labels[s] || s;
+  const hdr = document.getElementById('hdr-status');
+  if (hdr) hdr.innerHTML = `<span class="status-dot ${s}" id="status-dot"></span>${labels[s] || s}`;
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ CONTROLES                                                    ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+function startSim() {
+  if (running) return;
+  if (iteration === 0) {
+    N = +document.getElementById('sl-n').value;
+    L = +document.getElementById('sl-L').value;
+    initCharges();
+    currentEnergy = totalEnergy(charges);
+    minEnergy = currentEnergy;
+    initialEnergy = currentEnergy;
+    energyHistory = [currentEnergy];
+    accepted = 0; rejected = 0;
+    converged = false; convergenceIter = null; convergedTime = null;
+    document.getElementById('conv-badge').style.display = 'none';
+    document.getElementById('eg-conviter').textContent = '—';
+    document.getElementById('eg-u0').textContent = fmtE(initialEnergy);
+    document.getElementById('eg-ucur').textContent = fmtE(currentEnergy);
+    document.getElementById('eg-umin').textContent = fmtE(minEnergy);
+    document.getElementById('eg-drop').textContent = '0%';
+    const phase = document.getElementById('phase-badge');
+    phase.style.background = 'var(--lila-light)';
+    phase.style.color = 'var(--lila-dark)';
+    phase.style.borderColor = 'var(--lila)';
+    phase.textContent = 'Fase: Iniciando';
+    document.getElementById('energy-explain').innerHTML =
+      '<strong style="color:var(--lila-dark);">Simulación en curso</strong> — La curva descenderá mientras el sistema busca la configuración de menor energía. Observa cómo la pendiente disminuye progresivamente hasta aplanarse por completo.';
+    runAnalysis();
+  }
+  running = true;
+  startTime = startTime || Date.now();
+  setStatus('running');
+  gameLoop();
+}
+
+function pauseSim() {
+  running = false;
+  if (animId) cancelAnimationFrame(animId);
+  setStatus('stopped');
+}
+
+function resetSim() {
+  running = false;
+  if (animId) cancelAnimationFrame(animId);
+  iteration = 0; accepted = 0; rejected = 0;
+  energyHistory = []; dataLog = [];
+  currentEnergy = 0; minEnergy = Infinity; initialEnergy = null;
+  converged = false; convergenceIter = null; convergedTime = null;
+  startTime = null;
+  rMin = Infinity; eMax = 0; dipoles = []; clusters = [];
+  N = +document.getElementById('sl-n').value;
+  L = +document.getElementById('sl-L').value;
+  initCharges();
+  currentEnergy = totalEnergy(charges);
+  setStatus('stopped');
+  document.getElementById('conv-badge').style.display = 'none';
+  document.getElementById('eg-conviter').textContent = '—';
+  document.getElementById('eg-u0').textContent = '—';
+  document.getElementById('eg-ucur').textContent = '—';
+  document.getElementById('eg-umin').textContent = '—';
+  document.getElementById('eg-drop').textContent = '—';
+  const phase = document.getElementById('phase-badge');
+  phase.textContent = 'Fase: Esperando inicio';
+  phase.style.background = 'var(--lila-light)';
+  phase.style.color = 'var(--lila-dark)';
+  phase.style.borderColor = 'var(--lila)';
+  document.getElementById('energy-explain').innerHTML =
+    '<strong style="color:var(--lila-dark);">¿Qué esperar?</strong> Al iniciar, la energía caerá rápidamente mientras las cargas se reorganizan. Luego la curva se aplana gradualmente hasta quedar completamente horizontal — ese <em>plateau</em> indica que el sistema alcanzó un mínimo local de energía y está en equilibrio electrostático.';
+  document.getElementById('warn-collision').classList.remove('show');
+  document.getElementById('hdr-warn').style.display = 'none';
+  runAnalysis();
+  draw(); drawEnergy(); updateUI();
+}
+
+function stepSim() {
+  if (running) return;
+  if (iteration === 0) {
+    N = +document.getElementById('sl-n').value;
+    L = +document.getElementById('sl-L').value;
+    initCharges();
+    currentEnergy = totalEnergy(charges);
+    minEnergy = currentEnergy;
+    initialEnergy = currentEnergy;
+    energyHistory = [currentEnergy];
+    startTime = Date.now();
+  }
+  simStep(); iteration++;
+  if (currentEnergy < minEnergy) minEnergy = currentEnergy;
+  energyHistory.push(currentEnergy);
+  runAnalysis();
+  updateUI(); draw(); drawEnergy();
+}
+
+/* toggles */
+function toggleMix()    { mixMode    = !mixMode;    document.getElementById('tog-mix').classList.toggle('on', mixMode); }
+function toggleField()  { showField  = !showField;  document.getElementById('tog-field').classList.toggle('on', showField);   draw(); }
+function toggleStream() { showStream = !showStream; document.getElementById('tog-stream').classList.toggle('on', showStream); draw(); }
+function toggleEquip()  { showEquip  = !showEquip;  document.getElementById('tog-equip').classList.toggle('on', showEquip);   draw(); }
+function toggleHeat()   { showHeat   = !showHeat;   document.getElementById('tog-heat').classList.toggle('on', showHeat);     draw(); }
+function toggleStruct() { showStruct = !showStruct; document.getElementById('tog-struct').classList.toggle('on', showStruct); draw(); }
+
+function setMode(m) {
+  vizMode = m;
+  ['scatter', 'field', 'potential'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('active', t === m);
+  });
+  draw();
+}
+
+/* sliders */
+function bindSlider(id, lblId, transform, cb) {
+  const sl = document.getElementById(id);
+  const lbl = document.getElementById(lblId);
+  sl.addEventListener('input', () => {
+    lbl.textContent = transform(+sl.value);
+    if (cb) cb(+sl.value);
+  });
+}
+bindSlider('sl-n', 'lbl-n',
+  v => v,
+  v => { N = v; });
+bindSlider('sl-L', 'lbl-L',
+  v => v,
+  v => { L = v; });
+bindSlider('sl-delta', 'lbl-delta',
+  v => (v / 100).toFixed(2),
+  v => { delta = v / 100; });
+bindSlider('sl-eps', 'lbl-eps',
+  v => (v / 100).toFixed(2),
+  v => {
+    epsilon = v / 100;
+    currentEnergy = totalEnergy(charges);
+    if (initialEnergy !== null) {
+      // mantener una métrica coherente: no reescribir initialEnergy, pero refrescar la UI
+      document.getElementById('eg-ucur').textContent = fmtE(currentEnergy);
+    }
+    draw();
+    updateUI();
+  });
+bindSlider('sl-speed', 'lbl-speed',
+  v => v + '×',
+  v => { speed = v; });
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ EXPORTACIÓN                                                  ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+function downloadBlob(content, filename, mime) {
+  const blob = (content instanceof Blob) ? content : new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function exportCSV() {
+  if (dataLog.length === 0) { alert('Ejecuta la simulación primero.'); return; }
+  let csv = 'iteracion,energia,npos,nneg,rmin,emax,aceptados,rechazados\n';
+  dataLog.forEach(r => {
+    csv += `${r.iter},${r.energy.toFixed(6)},${r.npos},${r.nneg},${r.rmin.toFixed(6)},${r.emax.toFixed(3)},${r.accepted},${r.rejected}\n`;
+  });
+  downloadBlob(csv, 'simulacion_cargas.csv', 'text/csv;charset=utf-8');
+}
+
+function exportJSON() {
+  if (dataLog.length === 0) { alert('Ejecuta la simulación primero.'); return; }
+  const payload = {
+    metadata: {
+      version: '3.0',
+      timestamp: new Date().toISOString(),
+      config: { N, L, delta, epsilon, mixMode, speed }
+    },
+    finalState: {
+      iteration, accepted, rejected,
+      initialEnergy, currentEnergy, minEnergy,
+      converged, convergenceIter,
+      rMin, eMax,
+      dipoles: dipoles.length, clusters: clusters.length
+    },
+    charges: charges.map(c => ({ x: +c.x.toFixed(4), y: +c.y.toFixed(4), q: c.q })),
+    log: dataLog
+  };
+  downloadBlob(JSON.stringify(payload, null, 2), 'simulacion_cargas.json', 'application/json');
+}
+
+function exportPNG() {
+  const a = document.createElement('a');
+  a.href = mainCanvas.toDataURL('image/png');
+  a.download = 'cargas_electricas.png';
+  a.click();
+}
+
+function exportEnergyPNG() {
+  const a = document.createElement('a');
+  a.href = energyCanvas.toDataURL('image/png');
+  a.download = 'energia_U_vs_t.png';
+  a.click();
+}
+
+/**
+ * Exportación SVG: regenera la escena con primitivas SVG nativas.
+ * Vectorial, editable, ideal para informes / papers.
+ */
+function exportSVG() {
+  const W = 800, H = 480;
+  const sx = (x) => W / 2 + (x / L) * (W * 0.45);
+  const sy = (y) => H / 2 - (y / L) * (H * 0.45);
+  const dark = isDark();
+  const bg = dark ? '#161528' : '#fafafa';
+  const fg = dark ? '#e8e6f5' : '#2a2840';
+
+  let svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+<rect width="100%" height="100%" fill="${bg}"/>
+<g stroke="${dark?'#9b92d4':'#b4a8d0'}" stroke-width="0.5" stroke-dasharray="2,2" opacity="0.35">`;
+  // grid
+  const step = (W * 0.45) / (L / 2);
+  for (let gx = (W/2) % step; gx <= W; gx += step) {
+    svg += `<line x1="${gx}" y1="0" x2="${gx}" y2="${H}"/>`;
+  }
+  for (let gy = (H/2) % step; gy <= H; gy += step) {
+    svg += `<line x1="0" y1="${gy}" x2="${W}" y2="${gy}"/>`;
+  }
+  svg += `</g>`;
+  // borde
+  svg += `<rect x="${sx(-L)}" y="${sy(L)}" width="${sx(L)-sx(-L)}" height="${sy(-L)-sy(L)}" fill="none" stroke="#9b92d4" stroke-dasharray="6,4" stroke-width="1.5" opacity="0.6"/>`;
+
+  // dipolos
+  if (showStruct && dipoles.length) {
+    for (const [i, j] of dipoles) {
+      svg += `<line x1="${sx(charges[i].x)}" y1="${sy(charges[i].y)}" x2="${sx(charges[j].x)}" y2="${sy(charges[j].y)}" stroke="${dark?'#ff9cc4':'#d878a0'}" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.75"/>`;
+    }
+  }
+
+  // cargas
+  for (const c of charges) {
+    const cx = sx(c.x), cy = sy(c.y);
+    const fill = c.q > 0 ? (dark?'#ff7080':'#e05050') : (dark?'#70b0ff':'#4a90d9');
+    const stroke = c.q > 0 ? (dark?'#ff4060':'#c03030') : (dark?'#4080e0':'#2a70b9');
+    svg += `<circle cx="${cx}" cy="${cy}" r="14" fill="${fill}" fill-opacity="0.18"/>`;
+    svg += `<circle cx="${cx}" cy="${cy}" r="7.5" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`;
+    svg += `<text x="${cx}" y="${cy+3.5}" text-anchor="middle" font-family="Syne, sans-serif" font-weight="bold" font-size="10" fill="white">${c.q>0?'+':'−'}</text>`;
+  }
+  svg += `<text x="${W-12}" y="${H-10}" text-anchor="end" font-family="DM Mono, monospace" font-size="10" fill="${fg}">ε=${epsilon.toFixed(2)} · L=${L} · N=${charges.length} · U=${fmtE(currentEnergy)}</text>`;
+  svg += `</svg>`;
+  downloadBlob(svg, 'cargas_electricas.svg', 'image/svg+xml');
+}
+
+function exportConfig() {
+  const cfg = {
+    version: '3.0',
+    config: { N, L, delta, epsilon, mixMode, speed },
+    flags: { showField, showStream, showEquip, showHeat, showStruct, vizMode },
+    timestamp: new Date().toISOString()
+  };
+  downloadBlob(JSON.stringify(cfg, null, 2), 'config_simulacion.json', 'application/json');
+}
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ CLICK EN CANVAS — agregar carga                              ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+mainCanvas.addEventListener('click', (e) => {
+  if (running) return;
+  const rect = mainCanvas.getBoundingClientRect();
+  const xC = (e.clientX - rect.left);
+  const yC = (e.clientY - rect.top);
+  const { x, y } = fromCanvas(xC, yC);
+  if (Math.abs(x) > L || Math.abs(y) > L) return;
+  const q = mixMode ? (e.shiftKey ? -1 : 1) : 1;
+  charges.push({ x, y, q });
+  N = charges.length;
+  document.getElementById('sl-n').value = N;
+  document.getElementById('lbl-n').textContent = N;
+  document.getElementById('hdr-n').textContent = N;
+  currentEnergy = totalEnergy(charges);
+  runAnalysis();
+  draw(); updateUI();
+});
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ THEME TOGGLE                                                 ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.getElementById('theme-light').classList.toggle('active', t === 'light');
+  document.getElementById('theme-dark').classList.toggle('active', t === 'dark');
+  try { localStorage.setItem('sim-theme', t); } catch (e) {}
+  // redibujar para que tomen los nuevos colores
+  draw(); drawEnergy();
+}
+document.getElementById('theme-toggle').addEventListener('click', () => {
+  setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ BOOT                                                         ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+window.addEventListener('load', () => {
+  // restaurar tema si existe
+  let stored = 'light';
+  try { stored = localStorage.getItem('sim-theme') || 'light'; } catch (e) {}
+  setTheme(stored);
+
+  resizeCanvases();
+  N = 50; L = 15; delta = 0.15; speed = 10; epsilon = 0.10;
+  initCharges();
+  currentEnergy = totalEnergy(charges);
+  minEnergy = currentEnergy;
+  initialEnergy = null;
+  runAnalysis();
+  draw(); drawEnergy(); updateUI();
+  setStatus('stopped');
+});
+</script>
+
+</body>
+</html>
